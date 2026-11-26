@@ -1,0 +1,123 @@
+column_name,sample_values,label
+customer_id,"101,102,103,104,105",ID
+order_id,"ORD-1002,ORD-1003,ORD-1004",ID
+id,"1,2,3,4,5,6,7,8",ID
+product_sku,"SKU-ELE-992,SKU-CLO-102",ID
+user_uuid,"a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",ID
+transaction_no,"TXN-998821,TXN-112233",ID
+invoice_num,"INV_2026_001,INV_2026_002",ID
+pk_id,"10001,10002,10003",ID
+emp_code,"EMP001,EMP002,EMP003",ID
+client_key,"KEY_992,KEY_112,KEY_883",ID
+customer_name,"Rahul Patil,Priya Joshi,Amit Verma",Name
+first_name,"Rahul,Priya,Amit,Neha,Vikram,Sneha",Name
+last_name,"Patil,Sharma,Verma,Joshi,Mehta,Gupta",Name
+director_name,"Christopher Nolan,Quentin Tarantino",Name
+actor_1,"Leonardo DiCaprio,Brad Pitt,Tom Hanks",Name
+user_fullname,"Suresh Kumar,John Doe,Jane Smith",Name
+contact_person,"Rajesh Nair,Anil Kulkarni",Name
+employee_name,"Sunita Das,Rohan Nair,Deepak Rao",Name
+author,"J.K. Rowling,George R.R. Martin",Name
+manager,"Vikram Singh,Ananya Sen",Name
+email,"rahul@gmail.com,priya@yahoo.com",Email
+email_address,"contact@company.com,info@org.net",Email
+user_email,"john.doe@gmail.com,jane.smith@outlook.com",Email
+work_email,"employee@corporate.in,admin@internal.co",Email
+personal_email,"test123@gmail.com,user_99@yahoo.co.in",Email
+support_mail,"support@service.com,help@desk.org",Email
+contact_email,"amit.verma@company.com,sneha.patel@gmail.com",Email
+admin_email,"admin@domain.com,webmaster@domain.org",Email
+mailing_address,"news@letter.com,updates@feed.net",Email
+billing_email,"billing@pay.com,accounts@finance.org",Email
+mobile,"9876543210,9823456789,7012345678",Phone
+phone,"919876543210,+14155552671",Phone
+phone_number,"8887776665,9998887776",Phone
+telephone,"02225439922,08022334455",Phone
+contact_no,"9898989898,8787878787",Phone
+mobile_no,"9696969696,7575757575",Phone
+fax_number,"+1-212-555-0199,+1-212-555-0144",Phone
+emergency_contact,"911,100,108",Phone
+office_phone,"18001021234,18002005678",Phone
+cust_phone,"9001234567,9007654321",Phone
+created_at,"2026-08-26 10:20:00,2026-08-26 10:25:00",Date
+updated_on,"2026-08-26,2026-08-27",Date
+date_of_birth,"1995-12-10,1990-05-15",Date
+dob,"12/10/1995,15/05/1990",Date
+timestamp,"1787714238237,1787714238500",Date
+transaction_date,"2026-01-01,2026-01-02",Date
+start_time,"09:00:00,10:30:00",Date
+end_date,"2026-12-31,2027-01-15",Date
+expiry,"06/28,09/30",Date
+hire_date,"2018-06-01,2021-09-15",Date
+price,"19.99,29.99,9.99,49.99",Financial/Price
+amount,"1500.00,250.50,120.00",Financial/Price
+salary,"50000,75000,120000,60000",Financial/Price
+cost,"5.50,12.00,1.25,99.90",Financial/Price
+fee,"25.00,50.00,0.00,10.00",Financial/Price
+tax,"12.50,45.00,18.00,5.00",Financial/Price
+total_revenue,"150000.00,5000000.00",Financial/Price
+budget,"10000,50000,250000",Financial/Price
+gross_earnings,"4500000,12000000,950000",Financial/Price
+sales_amount,"230.50,15.99,99.00",Financial/Price
+net_profit,"50000,230000,-15000",Financial/Price
+category,"Electronics,Clothing,Home,Books",Category
+type,"Standard,Premium,Basic",Category
+class,"A,B,C,D",Category
+department,"Sales,HR,Engineering,Marketing",Category
+status,"Active,Inactive,Pending,Suspended",Category
+state,"California,New York,Texas,Florida",Category
+genre,"Action,Comedy,Drama,Sci-Fi,Thriller",Category
+country,"India,USA,UK,Germany,Japan",Category
+city,"Mumbai,New York,London,Berlin,Tokyo",Category
+region,"East,West,North,South",Category
+description,"This is a premium product with high quality.",Text_Description
+comment,"Great service and fast delivery. Highly recommended.",Text_Description
+note,"Please deliver before 5 PM on weekdays.",Text_Description
+text,"Sample paragraph text for testing.",Text_Description
+summary,"Brief overview of the main features.",Text_Description
+details,"Full specifications and compatibility information.",Text_Description
+review,"Loved the product! It works exactly as expected.",Text_Description
+title,"Avatar,The Dark Knight,Inception",Text_Description
+subject,"Inquiry regarding order shipment status.",Text_Description
+headline,"New AI model breakthrough announced.",Text_Description
+address,"123 Main St, New York, NY 10001",Text_Description
+value,"475,23.5,-12,100",Numeric_Value
+quantity,"5,10,1,50,100,20",Numeric_Value
+count,"150,200,2300,50",Numeric_Value
+score,"95.5,88.0,72.5,100.0",Numeric_Value
+reading,"0.33,0.45,0.12,0.99",Numeric_Value
+num_likes,"1200,4500,230,0",Numeric_Value
+temperature,"23.5,25.0,18.9,31.2",Numeric_Value
+speed,"60.5,120.0,80.0",Numeric_Value
+weight,"70.5,65.2,80.0,55.1",Numeric_Value
+height,"175,180,165,190",Numeric_Value
+age,"25,35,42,18,60",Numeric_Value
+dur,"120,95,150,60",Numeric_Value
+qty,"10,25,50,5,1",Numeric_Value
+amt,"150.5,99.9,25.0",Numeric_Value
+rev,"50000,120000,8500",Numeric_Value
+fb_lk,"475,1000,23,0",Numeric_Value
+mob,"9876543210,9898989898",Phone
+addr,"123 Street Road, Mumbai",Text_Description
+cat,"Electronics,Furniture",Category
+dt,"2026-08-26,2026-08-27",Date
+sts,"Active,Pending,Draft",Category
+nm,"Amit,Priya,Rohan",Name
+num,"42,100,250",Numeric_Value
+val,"15.6,22.4,9.1",Numeric_Value
+lk,"12,450,2300",Numeric_Value
+gross,"1500000,3200000",Financial/Price
+budget_amt,"50000,250000",Financial/Price
+sales,"1200,2500,800",Financial/Price
+cost_val,"10.5,5.2,99.0",Financial/Price
+price_val,"25.0,100.0,12.5",Financial/Price
+amt_paid,"120.0,450.5",Financial/Price
+qty_sold,"2,5,10,20",Numeric_Value
+count_val,"50,75,100",Numeric_Value
+age_val,"21,30,45",Numeric_Value
+weight_val,"60.5,72.1",Numeric_Value
+temp_val,"36.5,38.2",Numeric_Value
+score_val,"85.5,92.0",Numeric_Value
+speed_val,"100.5,120.0",Numeric_Value
+likes_val,"230,1200,50",Numeric_Value
+duration_val,"30,45,60",Numeric_Value
