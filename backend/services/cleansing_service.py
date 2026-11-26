@@ -168,10 +168,8 @@ def detect_dataset_knowledge(df: pd.DataFrame, sem_map: Dict[str, Any]) -> Dict[
             raw = df[col_name]
             clean_date_series = raw.apply(parse_flexible_date)
             num_ts = clean_date_series.apply(lambda d: d.timestamp() if pd.notnull(d) else None)
-            interp_ts = num_ts.interpolate(method="linear").ffill().bfill()
-            knowledge["date_chronological"][col_name] = interp_ts.apply(
-                lambda ts: pd.to_datetime(ts, unit='s').strftime("%Y-%m-%d") if pd.notnull(ts) else "2024-01-01"
-            )
+            interp_ts = num_ts.interpolate(method="linear").ffill().bfill().fillna(1704067200)
+            knowledge["date_chronological"][col_name] = pd.to_datetime(interp_ts, unit='s').dt.strftime("%Y-%m-%d").to_dict()
 
     # 4. Dominant Email Domain
     knowledge["dominant_email_domain"] = "gmail.com"
@@ -415,9 +413,15 @@ def generate_cleansing_suggestions(df: pd.DataFrame, semantic_mappings: List[Dic
                 action, reason = "Flag for Review", f"Missing {pred_type.lower().replace('_', ' ')} value — manual review required."
                 approved = False
             elif pred_type in ("NUMERIC", "CURRENCY", "AGE", "PERCENTAGE", "INTEGER", "FLOAT") and len(non_null) > 0:
-                parsed_nums = non_null_str.apply(lambda v: parse_flexible_numeric(v, allow_percentage=True, allow_words=True)).dropna()
-                med = float(parsed_nums.median()) if len(parsed_nums) > 0 else 0.0
-                if pred_type in ("NUMERIC", "AGE", "INTEGER") and all(v.is_integer() for v in parsed_nums if pd.notnull(v)):
+                fast_nums = pd.to_numeric(non_null_str.str.replace(r'[$€£¥₹,\s]', '', regex=True), errors="coerce").dropna()
+                if len(fast_nums) > 0:
+                    med = float(fast_nums.median())
+                    is_int = bool(np.all(np.equal(np.mod(fast_nums.values, 1), 0)))
+                else:
+                    parsed_nums = non_null_str.apply(lambda v: parse_flexible_numeric(v, allow_percentage=True, allow_words=True)).dropna()
+                    med = float(parsed_nums.median()) if len(parsed_nums) > 0 else 0.0
+                    is_int = all(v.is_integer() for v in parsed_nums if pd.notnull(v))
+                if pred_type in ("NUMERIC", "AGE", "INTEGER") and is_int:
                     imputed_val = str(int(round(med)))
                 else:
                     imputed_val = str(round(med, 2))
@@ -780,8 +784,7 @@ def generate_cleansing_suggestions(df: pd.DataFrame, semantic_mappings: List[Dic
             # Multi-cluster case discrepancy scan across ALL groups in column
             variant_map = detect_all_case_inconsistencies(non_null_str.tolist(), pred_type=pred_type, col_name=col_name)
             if variant_map:
-                for idx in non_null_str.index:
-                    val = non_null_str.loc[idx]
+                for idx, val in zip(non_null_str.index, non_null_str.values):
                     if val in variant_map:
                         canonical = variant_map[val]
                         suggestions.append({

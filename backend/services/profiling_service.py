@@ -5,63 +5,65 @@ from typing import Dict, Any, List
 from backend.services.quality_score_service import calculate_quality_score
 from backend.services.ai_service import classify_column_heuristically
 
+TYPE_LABELS = {
+    "IDENTIFIER": "Identifier",
+    "PERSON_NAME": "Person Name",
+    "EMAIL": "Email",
+    "PHONE_NUMBER": "Phone Number",
+    "DATE": "Date",
+    "AGE": "Age",
+    "CURRENCY": "Currency",
+    "PERCENTAGE": "Percentage",
+    "POSTAL_CODE": "Postal Code",
+    "CITY": "City",
+    "STATE": "State",
+    "COUNTRY": "Country",
+    "ADDRESS": "Address",
+    "URL": "URL",
+    "IP_ADDRESS": "IP Address",
+    "BOOLEAN": "Boolean",
+    "CATEGORY": "Category",
+    "NUMERIC": "Numeric",
+    "TEXT": "Text",
+    "UNKNOWN": "Text"
+}
+
 def detect_column_logical_type(col: pd.Series, col_name: str = "") -> str:
     """
     Infers logical type of a column using high-precision local AI classifier.
     """
     res = classify_column_heuristically(col_name, col)
     raw_type = res.get("predicted_type", "TEXT")
-    
-    # Map to Title Case label for Stage 1 display
-    type_labels = {
-        "IDENTIFIER": "Identifier",
-        "PERSON_NAME": "Person Name",
-        "EMAIL": "Email",
-        "PHONE_NUMBER": "Phone Number",
-        "DATE": "Date",
-        "AGE": "Age",
-        "CURRENCY": "Currency",
-        "PERCENTAGE": "Percentage",
-        "POSTAL_CODE": "Postal Code",
-        "CITY": "City",
-        "STATE": "State",
-        "COUNTRY": "Country",
-        "ADDRESS": "Address",
-        "URL": "URL",
-        "IP_ADDRESS": "IP Address",
-        "BOOLEAN": "Boolean",
-        "CATEGORY": "Category",
-        "NUMERIC": "Numeric",
-        "TEXT": "Text",
-        "UNKNOWN": "Text"
-    }
-    return type_labels.get(raw_type, "Text")
+    return TYPE_LABELS.get(raw_type, "Text")
 
 def detect_case_inconsistencies_count(non_null_vals: List[str]) -> int:
     """
-    Counts actual case discrepancy instances (e.g. 'mumbai' vs 'Mumbai').
+    Counts actual case discrepancy instances (e.g. 'mumbai' vs 'Mumbai') in O(N) time.
     """
     if len(non_null_vals) < 2:
         return 0
     
-    unique_vals = set(non_null_vals)
-    lowercased_map = {}
+    from collections import Counter
+    norm_counts = Counter()
+    lowercased_variants = {}
     
-    for val in unique_vals:
+    for val in non_null_vals:
         norm = val.lower().strip()
-        lowercased_map.setdefault(norm, []).append(val)
+        norm_counts[norm] += 1
+        lowercased_variants.setdefault(norm, set()).add(val)
         
-    inconsistent_count = 0
-    for norm, original_list in lowercased_map.items():
-        if len(original_list) > 1:
-            inconsistent_count += sum(1 for v in non_null_vals if v.lower().strip() == norm)
-            
+    inconsistent_count = sum(
+        norm_counts[norm]
+        for norm, variants in lowercased_variants.items()
+        if len(variants) > 1
+    )
     return inconsistent_count
 
-def run_stage1_profiling(df: pd.DataFrame) -> Dict[str, Any]:
+def run_stage1_profiling(df: pd.DataFrame, classifications: List[Dict[str, Any]] = None) -> Dict[str, Any]:
     """
     Executes detailed statistical profiling and anomaly scans on a dataset.
     Calculates initial Data Quality Score objectively based on actual data defects.
+    Reuses classifications if available to eliminate redundant inference overhead.
     """
     rows = len(df)
     cols = len(df.columns)
@@ -79,6 +81,8 @@ def run_stage1_profiling(df: pd.DataFrame) -> Dict[str, Any]:
     invalid_count = 0
     inconsistency_count = 0
 
+    cls_map = {c["column"]: c.get("predicted_type", "TEXT") for c in classifications} if classifications else None
+
     email_regex = re.compile(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$")
     phone_digits_regex = re.compile(r"\D")
     
@@ -90,7 +94,10 @@ def run_stage1_profiling(df: pd.DataFrame) -> Dict[str, Any]:
         unique_vals = int(col.nunique())
         
         missing_pct = round((missing_vals / total_vals) * 100.0, 2) if total_vals > 0 else 0.0
-        logical_type = detect_column_logical_type(col, col_name)
+        if cls_map and col_name in cls_map:
+            logical_type = TYPE_LABELS.get(cls_map[col_name], "Text")
+        else:
+            logical_type = detect_column_logical_type(col, col_name)
         
         # Build Profile Stats
         min_val = "—"
@@ -100,7 +107,6 @@ def run_stage1_profiling(df: pd.DataFrame) -> Dict[str, Any]:
         std_val = "—"
         
         non_null_col = col.dropna()
-        non_null_str = non_null_col.astype(str).str.strip().tolist()
         
         # Numeric Stats & Outlier Detection
         if pd.api.types.is_numeric_dtype(col) and len(non_null_col) > 0:
@@ -132,8 +138,11 @@ def run_stage1_profiling(df: pd.DataFrame) -> Dict[str, Any]:
                             "description": f"Value {val} is outside normal bounds [{lo:.2f}, {hi:.2f}]."
                         })
 
-        # Format & Type Validation Scans
-        if logical_type == "Email":
+        # Format & Type Validation Scans (only construct string list if needed)
+        needs_strings = logical_type in ("Email", "Phone Number", "Category", "City", "State", "Country", "Person Name")
+        non_null_str = non_null_col.astype(str).str.strip().tolist() if (needs_strings and len(non_null_col) > 0) else []
+
+        if logical_type == "Email" and non_null_str:
             invalid_emails = sum(1 for v in non_null_str if not email_regex.match(v))
             invalid_count += invalid_emails
             if invalid_emails > 0 and len(anomalies) < 500:
@@ -146,7 +155,7 @@ def run_stage1_profiling(df: pd.DataFrame) -> Dict[str, Any]:
                     "method": "RFC 5322 Regex",
                     "description": f"Column '{col_name}' contains {invalid_emails} invalid email formats."
                 })
-        elif logical_type == "Phone Number":
+        elif logical_type == "Phone Number" and non_null_str:
             invalid_phones = sum(1 for v in non_null_str if len(phone_digits_regex.sub("", v)) < 7 or len(phone_digits_regex.sub("", v)) > 15)
             invalid_count += invalid_phones
             if invalid_phones > 0 and len(anomalies) < 500:
@@ -159,7 +168,7 @@ def run_stage1_profiling(df: pd.DataFrame) -> Dict[str, Any]:
                     "method": "Digit Bounds",
                     "description": f"Column '{col_name}' contains {invalid_phones} phone numbers with invalid digit counts."
                 })
-        elif logical_type == "Date":
+        elif logical_type == "Date" and len(non_null_col) > 0:
             try:
                 parsed_dates = pd.to_datetime(non_null_col, errors="coerce", format="mixed")
                 invalid_dates = int(parsed_dates.isnull().sum())
@@ -178,7 +187,7 @@ def run_stage1_profiling(df: pd.DataFrame) -> Dict[str, Any]:
                 pass
         
         # Case Inconsistencies for Categorical / Text
-        if logical_type in ["Category", "City", "State", "Country", "Person Name"]:
+        if logical_type in ["Category", "City", "State", "Country", "Person Name"] and non_null_str:
             cases_cnt = detect_case_inconsistencies_count(non_null_str)
             inconsistency_count += cases_cnt
             if cases_cnt > 0 and len(anomalies) < 500:

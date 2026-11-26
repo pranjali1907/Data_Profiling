@@ -82,7 +82,7 @@ export const useAnalysis = () => {
     };
 
     checkStatus();
-    intervalId = setInterval(checkStatus, 2000);
+    intervalId = setInterval(checkStatus, 350);
     return () => clearInterval(intervalId);
   }, [jobId]);
 
@@ -160,10 +160,10 @@ export const useAnalysis = () => {
         );
       }
 
-      // Automatically switch to Stage 3: Target Schema Mapping once Stage 2 is complete
+      // Fast smooth switch to Stage 3: Target Schema Mapping once Stage 2 is complete
       setTimeout(() => {
         setActiveTab('schema');
-      }, 900);
+      }, 200);
     } catch (err) {
       console.error('Failed to apply cleaning:', err);
       alert('Error applying cleaning changes.');
@@ -184,10 +184,10 @@ export const useAnalysis = () => {
       const gateData = await api.getMigrationGate(jobId);
       setMigrationGate(gateData);
 
-      // Automatically switch to Stage 4: Pre-Migration Gate once Stage 3 is saved
+      // Fast smooth switch to Stage 4: Pre-Migration Gate once Stage 3 is saved
       setTimeout(() => {
         setActiveTab('gate');
-      }, 600);
+      }, 200);
     } catch (err) {
       console.error('Failed to save schema mapping:', err);
       alert('Failed to save schema mapping.');

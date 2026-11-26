@@ -12,6 +12,13 @@ UNITS = {
     'hundred': 100, 'thousand': 1000, 'million': 1000000
 }
 
+EXCEL_BASE_DATE = pd.Timestamp("1899-12-30")
+NULL_DATE_STRINGS = frozenset({"nan", "nat", "null", "none", "—", "-", "error", "unknown", "n/a", "na", ""})
+
+RE_YEAR_FIRST = re.compile(r'^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?')
+RE_DMY = re.compile(r'^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})(?:[T\s](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?')
+RE_FLOAT_CURRENCY = re.compile(r'[$€£¥₹,\s]')
+
 def words_to_number(s: Any) -> Optional[int]:
     """
     Converts English word numbers (e.g. 'two', 'twenty six', 'one hundred') into integers.
@@ -39,7 +46,7 @@ def words_to_number(s: Any) -> Optional[int]:
 
 def parse_flexible_date(v: Any, default_month: Optional[int] = None) -> Optional[pd.Timestamp]:
     """
-    Robust date parser supporting:
+    High-performance robust date parser supporting:
       - Excel serial dates (e.g., 46027 -> 2026-01-05)
       - Standard date formats (ISO, DD/MM/YYYY, MM/DD/YYYY, Mon DD YYYY)
       - Swapped day/month and typo anomalies (e.g. 15/13/2026 -> 2026-01-15)
@@ -47,55 +54,64 @@ def parse_flexible_date(v: Any, default_month: Optional[int] = None) -> Optional
     """
     if pd.isnull(v) or v is None:
         return None
+    if isinstance(v, pd.Timestamp):
+        return v
+    if hasattr(v, 'strftime') and not isinstance(v, (str, int, float)):
+        return pd.Timestamp(v)
     v_str = str(v).strip()
-    if not v_str or v_str.lower() in ("nan", "nat", "null", "none", "—", "-", "error", "unknown"):
+    if not v_str or v_str.lower() in NULL_DATE_STRINGS:
         return None
 
-    # 1. Excel serial number check (20000 to 65000 is approx 1954 to 2077)
+    # 1. Year first: 2026-01-07 or 2026/01/12
+    m1 = RE_YEAR_FIRST.match(v_str)
+    if m1:
+        try:
+            yr = int(m1.group(1))
+            mo = int(m1.group(2))
+            day = int(m1.group(3))
+            hr = int(m1.group(4)) if m1.group(4) else 0
+            mn = int(m1.group(5)) if m1.group(5) else 0
+            sc = int(m1.group(6)) if m1.group(6) else 0
+            if 1 <= mo <= 12 and 1 <= day <= 31:
+                return pd.Timestamp(year=yr, month=mo, day=day, hour=hr, minute=mn, second=sc)
+        except Exception:
+            pass
+
+    # 2. Day / Month first patterns: 13-01-2026, 06/01/2026, 11/01/26, 15/13/2026
+    m2 = RE_DMY.match(v_str)
+    if m2:
+        try:
+            p1, p2, yr = int(m2.group(1)), int(m2.group(2)), int(m2.group(3))
+            if yr < 100:
+                yr += 2000
+            # If month > 12, determine if swapped or typo
+            if p2 > 12:
+                # e.g. 15/13/2026: 15 is day, 13 is invalid month -> typo for 01 or 12
+                month = default_month if default_month is not None else 1
+                day = min(p1, 31)
+            elif p1 > 12 and 1 <= p2 <= 12:
+                day = p1
+                month = p2
+            else:
+                day = p1
+                month = p2
+            if 1 <= month <= 12 and 1 <= day <= 31:
+                return pd.Timestamp(year=yr, month=month, day=day)
+        except Exception:
+            pass
+
+    # 3. Excel serial number check (20000 to 65000 is approx 1954 to 2077)
     try:
         fv = float(v_str)
         if 20000 <= fv <= 65000:
-            return pd.to_datetime("1899-12-30") + pd.to_timedelta(fv, "D")
+            return EXCEL_BASE_DATE + pd.to_timedelta(fv, "D")
     except (ValueError, TypeError):
         pass
 
-    # 2. Year first: 2026-01-07 or 2026/01/12
-    if re.match(r'^\d{4}[-/]\d{1,2}[-/]\d{1,2}', v_str):
-        try:
-            dt = pd.to_datetime(v_str, errors='coerce')
-            if pd.notnull(dt) and dt.year != 1970:
-                return dt
-        except Exception:
-            pass
-
-    # 3. Day / Month first patterns: 13-01-2026, 06/01/2026, 11/01/26, 15/13/2026
-    m = re.match(r'^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})', v_str)
-    if m:
-        p1, p2, yr = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        if yr < 100:
-            yr += 2000
-        # If month > 12, determine if swapped or typo
-        if p2 > 12:
-            # e.g. 15/13/2026: 15 is day, 13 is invalid month -> typo for 01 or 12
-            month = default_month if default_month is not None else 1
-            day = min(p1, 31)
-        elif p1 > 12 and p2 <= 12 and p2 > 0:
-            day = p1
-            month = p2
-        else:
-            # Default day-first
-            day = p1
-            month = p2
-        try:
-            return pd.Timestamp(year=yr, month=month, day=day)
-        except Exception:
-            pass
-
-    # 4. Standard pandas mixed parsing (e.g. "Jan 14 2026")
+    # 4. Standard pandas mixed parsing fallback (e.g. "Jan 14 2026")
     try:
         dt = pd.to_datetime(v_str, errors="coerce", format="mixed")
         if pd.notnull(dt):
-            # Guard against epoch 1970 when string was just a bare float/number like '0.1' or '10'
             if dt.year == 1970 and not any(k in v_str for k in ("1970", "70")):
                 return None
             return dt
@@ -134,7 +150,7 @@ def parse_flexible_numeric(v: Any, allow_percentage: bool = True, allow_words: b
             pass
 
     # 3. Clean currency symbols and commas
-    cleaned = re.sub(r'[$€£¥₹,\s]', '', v_str)
+    cleaned = RE_FLOAT_CURRENCY.sub('', v_str)
     try:
         return float(cleaned)
     except ValueError:

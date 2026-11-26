@@ -89,11 +89,13 @@ def classify_column_heuristically(col_name: str, col_data: pd.Series) -> Dict[st
         }
 
     # 2. EMAIL Addresses
+    sample_for_formats = str_vals.iloc[:300] if total > 300 else str_vals
+    sample_total = len(sample_for_formats)
     email_regex = re.compile(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$")
-    email_matches = str_vals.apply(lambda v: bool(email_regex.match(v))).sum()
-    at_count = str_vals.str.contains("@", regex=False).sum()
-    if email_matches / total >= 0.40 or at_count / total >= 0.50 or has_header_kw(["email", "e-mail", "mail", "emailaddress"]):
-        confidence = round(max(0.75, email_matches / total if total > 0 else 0.75), 2)
+    email_matches = sample_for_formats.apply(lambda v: bool(email_regex.match(v))).sum()
+    at_count = sample_for_formats.str.contains("@", regex=False).sum()
+    if email_matches / sample_total >= 0.40 or at_count / sample_total >= 0.50 or has_header_kw(["email", "e-mail", "mail", "emailaddress"]):
+        confidence = round(max(0.75, email_matches / sample_total if sample_total > 0 else 0.75), 2)
         return {
             "predicted_type": "EMAIL",
             "confidence": confidence,
@@ -107,14 +109,15 @@ def classify_column_heuristically(col_name: str, col_data: pd.Series) -> Dict[st
 
     # Strict guard: columns named Discount, Price, Quantity etc. with no date kw should never be classified as DATE
     if not (has_numeric_concept and not has_date_kw):
-        has_date_delims = float(str_vals.str.contains(r'[-/]|(?:\d{1,2}\.\d{1,2}\.\d{2,4})|[A-Za-z]{3,9}\s+\d{1,2}', regex=True).sum()) / total > 0.3
-        has_digits = float(str_vals.str.contains(r'\d', regex=True).sum()) / total > 0.3
+        has_date_delims = float(sample_for_formats.str.contains(r'[-/]|(?:\d{1,2}\.\d{1,2}\.\d{2,4})|[A-Za-z]{3,9}\s+\d{1,2}', regex=True).sum()) / sample_total > 0.3
+        has_digits = float(sample_for_formats.str.contains(r'\d', regex=True).sum()) / sample_total > 0.3
 
         if (has_date_kw or (not is_numeric and has_digits)) and (has_date_kw or has_date_delims):
             try:
-                parsed_dates = non_null.apply(parse_flexible_date)
+                sample_dates = non_null.iloc[:250] if total > 250 else non_null
+                parsed_dates = sample_dates.apply(parse_flexible_date)
                 valid_dates = parsed_dates.dropna()
-                date_pct = float(len(valid_dates)) / total
+                date_pct = float(len(valid_dates)) / len(sample_dates)
                 if (date_pct >= 0.50 and (has_date_kw or has_date_delims)) or (has_date_kw and date_pct >= 0.20):
                     return {
                         "predicted_type": "DATE",

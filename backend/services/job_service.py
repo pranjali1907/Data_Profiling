@@ -77,21 +77,22 @@ def process_job_async(job_id: str):
         if df.empty:
             raise ValueError("Dataset is empty.")
             
-        # 2. STAGE 1 — DATA PROFILING & OUTLIERS
+        # 2. STAGE 2 — AI SEMANTIC CLASSIFICATION (Shared across all stages)
+        logger.info(f"Job {job_id}: Running Stage 2 AI Semantic Classification...")
+        job["progress_stage2"] = 35
+        sem_res = run_stage2_classification(df)
+        job["classification_results"] = sem_res
+        job["progress_stage2"] = 70
+
+        # 3. STAGE 1 — DATA PROFILING & OUTLIERS (Reuses sem_res - 0 redundant scan!)
         logger.info(f"Job {job_id}: Running Stage 1 Data Profiling...")
-        job["progress_stage1"] = 60
-        prof_res = run_stage1_profiling(df)
+        job["progress_stage1"] = 50
+        prof_res = run_stage1_profiling(df, classifications=sem_res)
         job["profiling_results"] = prof_res
         job["initial_quality_score"] = prof_res["quality_score"]
         job["progress_stage1"] = 100
-        
-        # 3. STAGE 2 — AI SEMANTIC CLASSIFICATION & CLEANSING SUGGESTIONS
-        logger.info(f"Job {job_id}: Running Stage 2 AI Classification & Cleansing Recommendations...")
-        job["progress_stage2"] = 40
-        sem_res = run_stage2_classification(df)
-        job["classification_results"] = sem_res
-        job["progress_stage2"] = 75
-        
+
+        # Stage 2 Cleansing Recommendations
         sugg_res = generate_cleansing_suggestions(df, sem_res)
         job["cleansing_suggestions"] = sugg_res
         job["progress_stage2"] = 100
